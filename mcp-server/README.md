@@ -76,5 +76,5 @@ node test/mcp.test.mjs                        # offline: tool list, key error, i
 POGOSH_API_KEY=your-key node test/mcp.test.mjs  # also calls the live API with a fictional patient
 ```
 
-Docs: https://pogosh.com/developers. Support: support@pogosh.com. License: see LICENSE (free to use for integrating with the API; use of
-the API is governed by your agreement with GigHz LLC).
+Docs: https://pogosh.com/developers. Support: support@pogosh.com. License: MIT for this code (see LICENSE); use of
+the API is governed by your agreement with GigHz LLC.

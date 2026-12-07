@@ -1,15 +1,24 @@
-Pogosh developer kit - license
+MIT License
 
-Copyright (c) 2026 GigHz LLC. All rights reserved.
+Copyright (c) 2026 GigHz LLC
 
-You may use, copy and modify the files in this kit to build, test and operate
-integrations with the Pogosh CDS API, and you may include them in your own
-product for that purpose.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-Use of the Pogosh CDS API itself is governed by your agreement with GigHz LLC.
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-THE FILES ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED. IN NO EVENT SHALL GIGHZ LLC BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY ARISING FROM THE FILES OR THEIR USE.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
-Questions: support@pogosh.com
+This license covers the code in this kit only. Use of the Pogosh CDS API and its
+content is governed by your agreement with GigHz LLC (https://pogosh.com/api).

@@ -35,7 +35,7 @@
   "bugs": {
     "email": "support@pogosh.com"
   },
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "MIT",
   "author": "GigHz LLC (https://pogosh.com)",
   "dependencies": {
     "@modelcontextprotocol/server": "^2.4.0",

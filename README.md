@@ -50,7 +50,7 @@ POGOSH_API_KEY=<premium key> [POGOSH_DEMO_KEY=<demo key>] npm run test:live
 
 ## License
 
-The code in this kit (clients, examples, MCP server, adapter, bot) may be copied into your product to integrate
-with the Pogosh CDS API (see LICENSE). Use of the Pogosh CDS API itself is governed by your agreement with GigHz LLC.
+The code in this kit (clients, examples, MCP server, adapter, bot) is under the MIT License (see LICENSE): copy it
+into your product freely. Use of the Pogosh CDS API itself is governed by your agreement with GigHz LLC.
 
 Support: support@pogosh.com
