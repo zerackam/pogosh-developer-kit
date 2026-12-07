@@ -1,0 +1,17 @@
+{
+  "name": "pogosh-developer-kit",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Developer kit for the Pogosh CDS API: OpenAPI spec, Postman collection, clients, examples, MCP server, CDS Hooks adapter.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "lint": "npx --yes @redocly/cli@latest lint openapi.yaml",
+    
+    "test:live": "node tests/conformance.mjs"
+  },
+  "devDependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1"
+  }
+}

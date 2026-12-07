@@ -1,0 +1,3375 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Pogosh CDS API",
+    "version": "4.22",
+    "summary": "Clinical decision support as a JSON API - coded labs, imaging, routing, escalation, an emergency check, note tools and clinical calculators.",
+    "description": "Pogosh CDS is a JSON API for software that supports clinicians. You send a clinical\nquestion (symptoms, a condition, a note, or a chart); it returns structured, coded\nrecommendations: which labs (LOINC), which imaging (RadLex), which specialist, when to\nescalate, and whether the note describes a time-critical emergency.\n\nThe API returns data, not screens. Your software decides how to show it.\n\n**Advisory only.** Every recommendation is decision support for a licensed clinician,\nwho decides. Never auto-order from a response. Pogosh is not FDA-cleared software.\nLabel the source as \"Pogosh CDS - advisory\".\n\n**PHI.** Sign the Business Associate Agreement before sending protected health\ninformation. An evaluation key is for synthetic or de-identified notes only.\nSee https://pogosh.com/security.\n\n**Call it from your server.** Keys must never be placed in browser code, mobile apps\nor a public repository. Browser calls are blocked by CORS except from Pogosh's own sites.\n\n**Compatibility.** Every response carries `version`. Fields are added, never renamed\nor removed, without a version change, so clients must ignore fields they do not know.\n\nThe full integration guide, with clinical semantics you must respect, is at\nhttps://api.pogosh.com/docs/api (Markdown: https://api.pogosh.com/docs/api.md).\n",
+    "termsOfService": "https://pogosh.com/security",
+    "license": {
+      "name": "Proprietary - use of the API is governed by your agreement with GigHz LLC",
+      "url": "https://pogosh.com/security"
+    },
+    "contact": {
+      "name": "Pogosh support",
+      "email": "support@pogosh.com",
+      "url": "https://pogosh.com/developers"
+    },
+    "x-logo": {
+      "url": "https://pogosh.com/favicon.svg"
+    }
+  },
+  "externalDocs": {
+    "description": "Pogosh CDS API integration guide",
+    "url": "https://api.pogosh.com/docs/api"
+  },
+  "servers": [
+    {
+      "url": "https://api.pogosh.com",
+      "description": "Production (AWS, US East)"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Service",
+      "description": "Health and your own key's usage."
+    },
+    {
+      "name": "Corpus",
+      "description": "Condition catalog, lookup, evaluation and profiles. No language model. Every tier."
+    },
+    {
+      "name": "Triage layer",
+      "description": "Urgency, disposition and routing records for rare, pediatric and specialty conditions. Every tier."
+    },
+    {
+      "name": "Calculators",
+      "description": "Clinical calculators with references. Offered, never run automatically. No language model; inputs and results are never logged or stored. Every tier."
+    },
+    {
+      "name": "Emergency and analysis",
+      "description": "Model-backed safety check and patient-specific analysis. Premium tiers."
+    },
+    {
+      "name": "Copilot",
+      "description": "Note analyzer, note writer and the chart-read copilot. Premium tiers. Count against the monthly model-call budget."
+    },
+    {
+      "name": "Procedure decisions",
+      "description": "Pulmonary embolism triage and periprocedural anticoagulation. Premium tiers."
+    },
+    {
+      "name": "Feedback",
+      "description": "Ratings and usage signals. Every tier. No patient data."
+    }
+  ],
+  "paths": {
+    "/cds/health": {
+      "get": {
+        "tags": [
+          "Service"
+        ],
+        "operationId": "getHealth",
+        "summary": "Service health",
+        "description": "Use for uptime monitoring. No authentication.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The service is up.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                },
+                "example": {
+                  "status": "ok",
+                  "version": "4.22",
+                  "platform": "aws",
+                  "engine": "Clinical Decision Support API"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cds/me": {
+      "get": {
+        "tags": [
+          "Service"
+        ],
+        "operationId": "getMe",
+        "summary": "Your key's tier, limits and usage",
+        "description": "Returns the key's tier, limits, expiry, and this month's and last month's usage (calls per endpoint, model-backed calls against the monthly budget, ratings and actions sent).",
+        "responses": {
+          "200": {
+            "description": "Key summary.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/cds/conditions": {
+      "get": {
+        "tags": [
+          "Corpus"
+        ],
+        "operationId": "listConditions",
+        "summary": "The condition catalog",
+        "description": "Every condition with a detailed profile, for autocomplete, mapping and your own validation. Cache it; it changes only when the corpus is updated.",
+        "responses": {
+          "200": {
+            "description": "The catalog.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConditionList"
+                },
+                "example": {
+                  "version": "4.22",
+                  "count": 1,
+                  "conditions": [
+                    {
+                      "id": "community_acquired_pneumonia",
+                      "name": "Community-acquired pneumonia",
+                      "icd10": "J18.9",
+                      "disposition": "ed",
+                      "urgency": "urgent",
+                      "category": "Pulmonary"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/cds/lookup": {
+      "get": {
+        "tags": [
+          "Corpus"
+        ],
+        "operationId": "lookupTerm",
+        "summary": "Resolve a word to conditions",
+        "description": "Substring match over the alias table. Use it to map a free-text complaint or a problem-list entry to condition ids before calling `/cds/evaluate` or `/cds/condition/{id}`.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "Search term, at least 2 characters.",
+            "schema": {
+              "type": "string",
+              "minLength": 2
+            },
+            "example": "uti"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Alias groups that contain the term (20 aliases at most).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookupResult"
+                },
+                "example": {
+                  "version": "4.22",
+                  "query": "uti",
+                  "groups": {
+                    "uti": {
+                      "conditions": [
+                        "urinary_tract_infection"
+                      ],
+                      "aliases": [
+                        "uti",
+                        "urinary tract infection",
+                        "bladder infection"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/cds/evaluate": {
+      "post": {
+        "tags": [
+          "Corpus"
+        ],
+        "operationId": "evaluateSymptoms",
+        "summary": "Symptoms to matched conditions with full profiles",
+        "description": "Matches symptom or condition-name strings to conditions and returns each match's full\nprofile: labs, imaging, routing, escalation, ICD-10 and disposition. At most 5 matches.\n\nThe match on detailed profiles is exact, not fuzzy: run free text through `/cds/lookup`\nfirst. A term with no exact detailed match is also looked up in the triage layer and\nreturned in `triage_matches`.\n\nSend `context` (setting and specialty) and `demographics` so routing and disposition\nare adjusted to the requester and the patient: the requester is never sent back to\nitself, and services are age- and sex-appropriate.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluateRequest"
+              },
+              "example": {
+                "symptoms": [
+                  "dysuria",
+                  "flank pain",
+                  "fever"
+                ],
+                "existing_labs": [
+                  "Urinalysis"
+                ],
+                "demographics": {
+                  "age": 34,
+                  "sex": "female"
+                },
+                "context": {
+                  "setting": "urgent_care",
+                  "specialty": "family medicine"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Matched conditions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/cds/condition/{id}": {
+      "get": {
+        "tags": [
+          "Corpus"
+        ],
+        "operationId": "getCondition",
+        "summary": "One condition's full profile",
+        "description": "The same content as a single `/cds/evaluate` match, with flat codes: `labs[].loinc`\nand `imaging[].radlex` are plain strings here and `icd10` is `{code, display}`.\nUse it when you already know the diagnosis, for example from the problem list.\nOn the demo tier, rationale is omitted and the number of distinct conditions per hour is limited.\n",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "A condition id from `/cds/conditions` or `/cds/lookup`.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "pyelonephritis"
+          },
+          {
+            "$ref": "#/components/parameters/Setting"
+          },
+          {
+            "$ref": "#/components/parameters/Specialty"
+          },
+          {
+            "$ref": "#/components/parameters/Age"
+          },
+          {
+            "$ref": "#/components/parameters/Sex"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The profile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConditionProfile"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/cds/procedures": {
+      "get": {
+        "tags": [
+          "Corpus"
+        ],
+        "operationId": "listProcedures",
+        "summary": "Procedure reference",
+        "description": "Imaging studies, labs and procedures known to the engine, with the specialties that perform them. 50 rows at most.",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "imaging",
+                "lab",
+                "procedure"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Name substring.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "nephrostomy"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching procedures.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcedureList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/cds/triage": {
+      "get": {
+        "tags": [
+          "Triage layer"
+        ],
+        "operationId": "searchTriage",
+        "summary": "Search the triage layer",
+        "description": "Searches triage-layer titles and aliases by whole words: an exact title first, then the\nterm as whole words inside a title, then all words in any order.\n\nEvery triage record is labelled `\"assurance\": \"model_enriched\"`: drafted and independently\nchecked by language models, then approved by the Pogosh physician owner for triage use.\nA triage record is not a detailed profile: it has no coded labs or imaging. When\n`detailed_condition` is set, use that profile for workup.\n",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "Search term, at least 3 characters.",
+            "schema": {
+              "type": "string",
+              "minLength": 3
+            },
+            "example": "diaphragmatic hernia"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 25,
+              "default": 10
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Setting"
+          },
+          {
+            "$ref": "#/components/parameters/Specialty"
+          },
+          {
+            "$ref": "#/components/parameters/Age"
+          },
+          {
+            "$ref": "#/components/parameters/Sex"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching triage records, each with `matched_by`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriageSearchResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/cds/triage/{id}": {
+      "get": {
+        "tags": [
+          "Triage layer"
+        ],
+        "operationId": "getTriageRecord",
+        "summary": "One triage record",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "diaphragmatic_hernias"
+          },
+          {
+            "$ref": "#/components/parameters/Setting"
+          },
+          {
+            "$ref": "#/components/parameters/Specialty"
+          },
+          {
+            "$ref": "#/components/parameters/Age"
+          },
+          {
+            "$ref": "#/components/parameters/Sex"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The record.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriageRecord"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/cds/calculators": {
+      "get": {
+        "tags": [
+          "Calculators"
+        ],
+        "operationId": "listCalculators",
+        "summary": "The calculator catalog",
+        "description": "Current versions only; add `include_superseded=1` for older versions kept for comparison.",
+        "parameters": [
+          {
+            "name": "include_superseded",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The catalog.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalculatorList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/cds/calculators/{id}": {
+      "get": {
+        "tags": [
+          "Calculators"
+        ],
+        "operationId": "getCalculator",
+        "summary": "A calculator's definition",
+        "description": "Everything needed to draw the form - inputs with type, unit, plausible range and options - plus references and clinical notes.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CalculatorId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The definition.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalculatorDefinition"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Calculators"
+        ],
+        "operationId": "runCalculator",
+        "summary": "Run a calculator",
+        "description": "Runs the calculator on the inputs the clinician entered. A value is never clamped or\nguessed: out of range is an error, and a `400` lists every problem at once so a form\ncan mark each field. A superseded calculator still runs and names the current version.\n\nOffered, never automatic: show `suggested_calculators` from other endpoints as an offer;\nthe clinician chooses to open one, enters the values and presses Calculate.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CalculatorId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalculatorRunRequest"
+              },
+              "example": {
+                "inputs": {
+                  "confusion": true,
+                  "rr": true,
+                  "age65": true
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalculatorRunResponse"
+                },
+                "example": {
+                  "calculator": "curb65",
+                  "name": "CURB-65 pneumonia severity",
+                  "status": "current",
+                  "inputs": {
+                    "confusion": true,
+                    "urea": false,
+                    "rr": true,
+                    "bp": false,
+                    "age65": true
+                  },
+                  "outputs": [
+                    {
+                      "id": "score",
+                      "label": "CURB-65",
+                      "value": 3,
+                      "unit": "/5"
+                    }
+                  ],
+                  "interpretation": "High risk (about 22%) - hospital admission; assess for ICU at 4-5. Social factors, oxygen requirement and comorbidity override the score.",
+                  "offered_not_automatic": true,
+                  "disclaimer": "Decision support for clinicians. Review before acting."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or implausible inputs. Every problem is listed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalculatorInputError"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/cds/emergency": {
+      "post": {
+        "tags": [
+          "Emergency and analysis"
+        ],
+        "operationId": "checkEmergency",
+        "summary": "Emergency safety check on a note",
+        "description": "Checks the note text against the emergency backstop list. Deliberately strict: it flags\nonly when the defining acute findings are present, applies negation, and never flags on\nrisk factors alone.\n\nA safety net, not a triage system: `emergency: null` means \"no defining emergency found\nin this text\", not \"safe\". Treat any non-null result as a banner the clinician must see.\nThe note is used for the check and discarded; it is not stored. 8,000 characters at most.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteRequest"
+              },
+              "example": {
+                "note": "34M motorcycle crash, right knee dislocated and reduced on scene; foot now cool and pale, DP pulse faint, ABI 0.7."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The check result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmergencyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/cds/analyze": {
+      "post": {
+        "tags": [
+          "Emergency and analysis"
+        ],
+        "operationId": "analyzeAgainstProfile",
+        "summary": "Patient-specific analysis against a condition profile",
+        "description": "The model is confined to the condition profile; it never recommends anything not in the profile and never fabricates values. Direct identifiers in `patient_data` are stripped before the model call; send clinical values only.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyzeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Markdown analysis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyzeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/cds/note/analyze": {
+      "post": {
+        "tags": [
+          "Copilot"
+        ],
+        "operationId": "analyzeNote",
+        "summary": "A note in, the whole picture out",
+        "description": "Maps the note to 1-3 corpus conditions (strict; never invents ids), extracts the chief\ncomplaint, runs the emergency check, classifies each condition as `presenting`,\n`active_comorbidity` or `history`, and attaches the full profile with imaging guidance\nfor the primary condition. An emergency pattern that belongs to the history is returned\nin `history_flags`, not `emergency`.\n\nWhen the note calls for them the response also carries procedure-decision fields\n(`ir_guidance`, `pe_status`, `pe_pert`, `pe_suspected`, `sir_holds`, `gi_bleed`,\n`history_consideration`, `imaging_guidance`, `verified_summary`) and\n`suggested_calculators`. See the integration guide, sections 4.8 and 4.9.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteAnalyzeRequest"
+              },
+              "example": {
+                "note": "58F with CKD 3b presents with 3 days of dysuria, left flank pain, fever 38.9 and rigors. On apixaban for AF. HR 112, BP 104/62. Left CVA tenderness. UA: pyuria, nitrite positive.",
+                "context": {
+                  "setting": "ed"
+                },
+                "patient": {
+                  "age": 58,
+                  "sex": "female"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The analysis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteAnalyzeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/cds/note/write": {
+      "post": {
+        "tags": [
+          "Copilot"
+        ],
+        "operationId": "writeNote",
+        "summary": "Draft the note",
+        "description": "Drafts a note from the source note and the `/cds/note/analyze` response. Facts come only\nfrom the source note; no invented negatives; the plan comes from the structured\nrecommendations. The last line is always \"Pogosh CDS decision-support draft. Verify before signing.\"\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteWriteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The draft.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteWriteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/cds/chart/analyze": {
+      "post": {
+        "tags": [
+          "Copilot"
+        ],
+        "operationId": "analyzeChart",
+        "summary": "The chart-read copilot",
+        "description": "Send the chart and the clinician's brief input. The engine extracts the clinically\nsignificant facts, builds the HPI, generates alert flags, a chart-weighted differential,\nworkup and plan, maps the result to Pogosh profiles and runs the emergency check.\n\nChart limit: 120 KB of JSON; send the last 1-2 years, newest first. Cache\n`extracted_facts` per patient and send it back as `chart.extracted_facts` on later\ncalls to skip re-extraction and stay well inside the 30 second gateway limit.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChartAnalyzeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The chart analysis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChartAnalyzeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/cds/chart/followup": {
+      "post": {
+        "tags": [
+          "Copilot"
+        ],
+        "operationId": "chartFollowup",
+        "summary": "Progress note from the chart",
+        "description": "Interval data is the chart notes newer than `prior_note.date` plus labs. Every cited lab value carries its date.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChartFollowupRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Interval summary, assessment and plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChartFollowupResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/cds/chart/disposition": {
+      "post": {
+        "tags": [
+          "Copilot"
+        ],
+        "operationId": "chartDisposition",
+        "summary": "Discharge, signoff or transfer note",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChartDispositionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Disposition note sections.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChartDispositionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/cds/chart/summary": {
+      "post": {
+        "tags": [
+          "Copilot"
+        ],
+        "operationId": "chartSummary",
+        "summary": "Chart overview",
+        "description": "The chart presented the way a resident presents it. Lab trends are calculated from the chart's own values, never by the model. Send `low` and `high` on lab rows when you have reference ranges.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "chart"
+                ],
+                "properties": {
+                  "chart": {
+                    "$ref": "#/components/schemas/Chart"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The overview.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChartSummaryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/cds/pe/triage": {
+      "post": {
+        "tags": [
+          "Procedure decisions"
+        ],
+        "operationId": "peTriage",
+        "summary": "Pulmonary embolism triage",
+        "description": "Send a note, or the tool's own form fields as `inputs`. Returns the risk class, whether to activate the PE response team and whether to call interventional radiology, with the basis for the decision and any inputs the note did not document. The rule decides; the model only copies documented values into the rule's inputs.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "type": "string",
+                    "maxLength": 8000
+                  },
+                  "inputs": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "The PE tool's form fields."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The triage result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pe_pert": {
+                      "$ref": "#/components/schemas/OpenObject"
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/cds/pe/chat": {
+      "post": {
+        "tags": [
+          "Procedure decisions"
+        ],
+        "operationId": "peChat",
+        "summary": "Conversation that fills the PE tool",
+        "description": "Each reply returns the facts so far, the one next question most likely to change management, and the tool's result. The model only gathers facts; the tool decides.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Facts, next question and the PE result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenObject"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/cds/anticoag/chat": {
+      "post": {
+        "tags": [
+          "Procedure decisions"
+        ],
+        "operationId": "anticoagChat",
+        "summary": "Periprocedural anticoagulation conversation",
+        "description": "Grounded in the Society of Interventional Radiology 2019 consensus tables. Returns the\nanswer plus `sir_holds` when a hold applies, `sir_notes` to display verbatim,\n`sir_gaps` where the tables do not answer the question (show them; do not resolve them\nsilently) and `uncovered_drugs` for drugs that are not in the tables.\nThe answer text is in `choices[0].message.content`.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer and the hold details.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "choices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "message": {
+                            "type": "object",
+                            "properties": {
+                              "role": {
+                                "type": "string"
+                              },
+                              "content": {
+                                "type": "string"
+                              }
+                            },
+                            "additionalProperties": true
+                          }
+                        },
+                        "additionalProperties": true
+                      }
+                    },
+                    "sir_holds": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OpenObject"
+                      }
+                    },
+                    "sir_notes": {
+                      "$ref": "#/components/schemas/OpenObject"
+                    },
+                    "sir_gaps": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OpenObject"
+                      }
+                    },
+                    "uncovered_drugs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/cds/feedback": {
+      "post": {
+        "tags": [
+          "Feedback"
+        ],
+        "operationId": "sendFeedback",
+        "summary": "Condition-level feedback",
+        "description": "Tell Pogosh when a profile is wrong or right. No patient data.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Received.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/cds/rate": {
+      "post": {
+        "tags": [
+          "Feedback"
+        ],
+        "operationId": "rateResponse",
+        "summary": "Thumbs and comments",
+        "description": "A rating and a comment can be sent together or separately; the last write for a `(response_id, item_id)` pair wins. Comments are capped at 2,000 characters and identifier-scrubbed server-side; tell clinicians not to type patient identifiers.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RateRequest"
+              },
+              "example": {
+                "response_id": "<from any response>",
+                "item_id": "lab:630-4",
+                "rating": "up"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Ok"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/cds/usage": {
+      "post": {
+        "tags": [
+          "Feedback"
+        ],
+        "operationId": "reportUsage",
+        "summary": "What the clinician did with a recommendation",
+        "description": "Send it when the clinician acts (adds the order, creates the referral, dismisses the line). Not a question to the clinician.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsageRequest"
+              },
+              "example": {
+                "response_id": "<id>",
+                "item_id": "lab:630-4",
+                "action": "ordered"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Ok"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "`Authorization: Bearer <key>` on every request. Keep the key on your server."
+      }
+    },
+    "parameters": {
+      "Setting": {
+        "name": "setting",
+        "in": "query",
+        "description": "Where the request comes from. Routing and disposition are adjusted to it.",
+        "schema": {
+          "$ref": "#/components/schemas/Setting"
+        }
+      },
+      "Specialty": {
+        "name": "specialty",
+        "in": "query",
+        "description": "The requesting clinician's specialty, free text.",
+        "schema": {
+          "type": "string"
+        },
+        "example": "family medicine"
+      },
+      "Age": {
+        "name": "age",
+        "in": "query",
+        "description": "Patient age in years.",
+        "schema": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "Sex": {
+        "name": "sex",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "female",
+            "male"
+          ]
+        }
+      },
+      "CalculatorId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "A calculator id from `/cds/calculators`.",
+        "schema": {
+          "type": "string"
+        },
+        "example": "curb65"
+      }
+    },
+    "responses": {
+      "Ok": {
+        "description": "Accepted.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": true
+            }
+          }
+        }
+      },
+      "BadRequest": {
+        "description": "Bad input.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Missing, invalid or expired key.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "The key's tier does not include this endpoint.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Not found.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "TooLarge": {
+        "description": "The note is longer than 8,000 characters.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "RateLimited": {
+        "description": "The hourly rate limit or the monthly model-call budget is used up. No rate-limit headers are sent.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Error"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "used": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "OpenObject": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "Setting": {
+        "type": "string",
+        "enum": [
+          "ed",
+          "urgent_care",
+          "primary_care",
+          "inpatient",
+          "specialty_clinic",
+          "telehealth"
+        ]
+      },
+      "Context": {
+        "type": "object",
+        "description": "Where the request comes from.",
+        "properties": {
+          "setting": {
+            "$ref": "#/components/schemas/Setting"
+          },
+          "specialty": {
+            "type": "string",
+            "description": "The requesting clinician's specialty, free text."
+          }
+        }
+      },
+      "Demographics": {
+        "type": "object",
+        "description": "Age and sex only. Do not send names or other identifiers.",
+        "properties": {
+          "age": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Years."
+          },
+          "sex": {
+            "type": "string",
+            "description": "`female` or `male` (`F` and `M` are accepted)."
+          }
+        },
+        "additionalProperties": true
+      },
+      "Health": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "ok"
+          },
+          "version": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "engine": {
+            "type": "string"
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "endpoints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "Me": {
+        "type": "object",
+        "properties": {
+          "client_name": {
+            "type": "string"
+          },
+          "tier": {
+            "type": "string",
+            "description": "For example `demo`, `pilot`, `premium` or `platform`."
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "requests_per_hour": {
+                "type": "integer"
+              },
+              "model_calls_per_month": {
+                "type": "integer"
+              }
+            },
+            "additionalProperties": true
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "this_month": {
+            "$ref": "#/components/schemas/OpenObject"
+          },
+          "last_month": {
+            "$ref": "#/components/schemas/OpenObject"
+          }
+        },
+        "additionalProperties": true
+      },
+      "ConditionSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "icd10": {
+            "type": "string"
+          },
+          "disposition": {
+            "type": "string"
+          },
+          "urgency": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "ConditionList": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConditionSummary"
+            }
+          }
+        }
+      },
+      "LookupResult": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          },
+          "groups": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "conditions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "aliases": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "Coding": {
+        "type": "object",
+        "description": "A FHIR-style coding.",
+        "properties": {
+          "system": {
+            "type": "string",
+            "format": "uri"
+          },
+          "code": {
+            "type": "string"
+          },
+          "display": {
+            "type": "string"
+          }
+        }
+      },
+      "Lab": {
+        "type": "object",
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "description": "Send to `/cds/rate` and `/cds/usage`."
+          },
+          "name": {
+            "type": "string"
+          },
+          "loinc": {
+            "type": "string"
+          },
+          "loinc_display": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "high_yield",
+              "ancillary"
+            ],
+            "description": "The engine's priority, not an order of operations. Ancillary studies are conditional; the rationale says when."
+          },
+          "rationale": {
+            "type": "string",
+            "description": "Omitted on the demo tier."
+          }
+        },
+        "additionalProperties": true
+      },
+      "Imaging": {
+        "type": "object",
+        "properties": {
+          "item_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "radlex": {
+            "description": "A coding object on `/cds/evaluate`; a plain code string on `/cds/condition/{id}` and the copilot endpoints.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Coding"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "description": "Empty, `non_radiology` or `generic_requires_context`."
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "high_yield",
+              "ancillary"
+            ]
+          },
+          "rationale": {
+            "type": "string"
+          },
+          "acr_guidance": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`Preferred`, `Consider` or `Avoid`, when available."
+          },
+          "dose": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      },
+      "Routing": {
+        "type": "object",
+        "properties": {
+          "item_id": {
+            "type": "string"
+          },
+          "specialists": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Specialist codes."
+          },
+          "specialists_display": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Full names, adjusted to the request context."
+          },
+          "finding": {
+            "type": "string",
+            "description": "`\"default\"` rows apply to every patient with the condition; show the others as \"also consult if\" the finding is present."
+          },
+          "rationale": {
+            "type": "string"
+          },
+          "urgency": {
+            "type": "string"
+          },
+          "source_item_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "Escalation": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string"
+          },
+          "if": {
+            "type": "string"
+          }
+        }
+      },
+      "Disposition": {
+        "type": "object",
+        "properties": {
+          "setting": {
+            "type": "string",
+            "description": "`Outpatient`, `UrgentCare_or_ED` or `ED`."
+          },
+          "urgency": {
+            "type": "string",
+            "description": "`routine`, `urgent` or `emergent`. Describes a new or changed presentation."
+          },
+          "next": {
+            "type": "string",
+            "description": "The plain-language next step relative to the requester, when context was sent."
+          }
+        },
+        "additionalProperties": true
+      },
+      "SuggestedCalculator": {
+        "type": "object",
+        "description": "An offer, not a result. The clinician chooses to open it.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        }
+      },
+      "ConditionProfile": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "response_id": {
+            "type": "string"
+          },
+          "condition": {
+            "type": "string"
+          },
+          "condition_id": {
+            "type": "string"
+          },
+          "icd10": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Coding"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "disposition": {
+            "$ref": "#/components/schemas/Disposition"
+          },
+          "labs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Lab"
+            }
+          },
+          "imaging": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Imaging"
+            }
+          },
+          "routing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Routing"
+            }
+          },
+          "escalation": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Escalation"
+            }
+          },
+          "suggested_calculators": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestedCalculator"
+            }
+          },
+          "context_applied": {
+            "$ref": "#/components/schemas/OpenObject"
+          },
+          "gi_bleed": {
+            "$ref": "#/components/schemas/OpenObject"
+          }
+        },
+        "additionalProperties": true
+      },
+      "EvaluateRequest": {
+        "type": "object",
+        "required": [
+          "symptoms"
+        ],
+        "properties": {
+          "symptoms": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            },
+            "description": "Alias or condition-name strings. Run free text through `/cds/lookup` first."
+          },
+          "existing_labs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Lab names already resulted; they are removed from the lab recommendations."
+          },
+          "demographics": {
+            "$ref": "#/components/schemas/Demographics"
+          },
+          "context": {
+            "description": "A context object (preferred), or free text that is echoed back.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Context"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "location": {
+            "type": "string",
+            "description": "Echoed back."
+          },
+          "vitals": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Echoed back."
+          }
+        }
+      },
+      "EvaluateResponse": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "response_id": {
+            "type": "string"
+          },
+          "match_count": {
+            "type": "integer"
+          },
+          "matches": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "$ref": "#/components/schemas/ConditionProfile"
+            }
+          },
+          "triage_matches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TriageRecord"
+            }
+          },
+          "triage_match_count": {
+            "type": "integer"
+          },
+          "triage_note": {
+            "type": "string"
+          },
+          "disambiguation": {
+            "$ref": "#/components/schemas/OpenObject"
+          },
+          "query": {
+            "$ref": "#/components/schemas/OpenObject"
+          },
+          "_meta": {
+            "$ref": "#/components/schemas/OpenObject"
+          }
+        },
+        "additionalProperties": true
+      },
+      "Procedure": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "imaging",
+              "lab",
+              "procedure"
+            ]
+          },
+          "specialties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "ProcedureList": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "procedures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Procedure"
+            }
+          }
+        }
+      },
+      "TriageRecord": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "triage_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "one_line": {
+            "type": "string"
+          },
+          "assurance": {
+            "type": "string",
+            "const": "model_enriched"
+          },
+          "assurance_note": {
+            "type": "string"
+          },
+          "urgency": {
+            "type": "object",
+            "properties": {
+              "new_or_changed": {
+                "type": "string",
+                "enum": [
+                  "E0",
+                  "E1",
+                  "urgent",
+                  "routine"
+                ],
+                "description": "Tier for a first presentation or a change. E0: immediate threat to life, limb or sight. E1: emergency evaluation the same day. urgent: 24-72 hours. routine: scheduled outpatient care."
+              },
+              "known_stable": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The lower tier for a known, stable, unchanged condition, where one applies."
+              },
+              "caveat": {
+                "type": "string",
+                "description": "Do not show a single tier for a chronic condition without the caveat."
+              },
+              "escalate_if": {
+                "type": "string"
+              }
+            }
+          },
+          "disposition": {
+            "$ref": "#/components/schemas/OpenObject"
+          },
+          "population": {
+            "type": "string",
+            "enum": [
+              "all_ages",
+              "pediatric_only",
+              "adult_only"
+            ]
+          },
+          "sex_specific": {
+            "type": "string",
+            "enum": [
+              "none",
+              "female_only",
+              "male_only"
+            ]
+          },
+          "routing": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "applies_to": {
+                  "type": "string",
+                  "enum": [
+                    "adult",
+                    "child"
+                  ]
+                },
+                "specialists": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "ed_course": {
+            "$ref": "#/components/schemas/OpenObject"
+          },
+          "owner_approval": {
+            "$ref": "#/components/schemas/OpenObject"
+          },
+          "review": {
+            "$ref": "#/components/schemas/OpenObject"
+          },
+          "detailed_condition": {
+            "description": "Set when the record is the same condition as a detailed profile; use that profile for workup."
+          },
+          "context_applied": {
+            "$ref": "#/components/schemas/OpenObject"
+          },
+          "matched_by": {
+            "type": "object",
+            "properties": {
+              "method": {
+                "type": "string",
+                "enum": [
+                  "exact",
+                  "phrase",
+                  "words"
+                ]
+              },
+              "term": {
+                "type": "string"
+              },
+              "via": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "TriageSearchResult": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TriageRecord"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "CalculatorSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "current",
+              "superseded"
+            ]
+          },
+          "superseded_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "dosing_utility": {
+            "type": "boolean"
+          },
+          "related": {
+            "$ref": "#/components/schemas/OpenObject"
+          }
+        },
+        "additionalProperties": true
+      },
+      "CalculatorList": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "include_superseded": {
+            "type": "boolean"
+          },
+          "calculators": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalculatorSummary"
+            }
+          }
+        }
+      },
+      "CalculatorInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "number",
+              "boolean",
+              "choice",
+              "date"
+            ]
+          },
+          "unit": {
+            "type": "string"
+          },
+          "min": {
+            "type": "number",
+            "description": "Lower end of the plausible range; values outside it are rejected."
+          },
+          "max": {
+            "type": "number"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenObject"
+            }
+          },
+          "default": {},
+          "optional": {
+            "type": "boolean"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "points": {}
+        },
+        "additionalProperties": true
+      },
+      "CalculatorDefinition": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "superseded_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "current_version": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalculatorInput"
+            }
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "pmid": {
+                  "type": [
+                    "string",
+                    "integer",
+                    "null"
+                  ]
+                },
+                "doi": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": true
+            }
+          },
+          "notes": {
+            "description": "Clinical caveats."
+          },
+          "how_calculated": {
+            "type": "string"
+          },
+          "how_to_read": {
+            "type": "string"
+          },
+          "guidance": {
+            "$ref": "#/components/schemas/OpenObject"
+          },
+          "related": {
+            "$ref": "#/components/schemas/OpenObject"
+          },
+          "offered_not_automatic": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": true
+      },
+      "CalculatorRunRequest": {
+        "type": "object",
+        "required": [
+          "inputs"
+        ],
+        "properties": {
+          "inputs": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Input values keyed by input id. Booleans may be omitted when false."
+          }
+        }
+      },
+      "CalculatorRunResponse": {
+        "type": "object",
+        "properties": {
+          "calculator": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "inputs": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "value": {},
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": true
+            }
+          },
+          "interpretation": {
+            "type": "string"
+          },
+          "signal": {
+            "type": "object",
+            "properties": {
+              "level": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": true
+          },
+          "offered_not_automatic": {
+            "type": "boolean"
+          },
+          "disclaimer": {
+            "type": "string"
+          },
+          "superseded_by": {
+            "type": "string"
+          },
+          "current_version": {
+            "$ref": "#/components/schemas/OpenObject"
+          },
+          "notice": {
+            "type": "string",
+            "description": "Present on a superseded calculator; show it."
+          }
+        },
+        "additionalProperties": true
+      },
+      "CalculatorInputError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "example": "Invalid inputs"
+          },
+          "calculator": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "NoteRequest": {
+        "type": "object",
+        "required": [
+          "note"
+        ],
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 8000,
+            "description": "Clinical note text. Minimize identifiers."
+          }
+        }
+      },
+      "Emergency": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "description": "`null` means no defining emergency was found in this text; it does not mean safe.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "E0",
+              "E1"
+            ],
+            "description": "E0: immediate threat to life, limb or sight. E1: same-day emergency evaluation."
+          },
+          "imaging": {
+            "type": "string"
+          },
+          "routing": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "detected_by": {
+            "type": "string",
+            "description": "`\"note_value\"` when the alert was read from a number written in the note."
+          },
+          "evidence": {
+            "type": "string",
+            "description": "The sentence that states the value and the cut-off it crossed. Show it with the banner."
+          },
+          "unit_note": {
+            "type": "string",
+            "description": "Show unchanged next to the banner."
+          }
+        },
+        "additionalProperties": true
+      },
+      "EmergencyResponse": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "response_id": {
+            "type": "string"
+          },
+          "emergency": {
+            "$ref": "#/components/schemas/Emergency"
+          }
+        },
+        "additionalProperties": true
+      },
+      "AnalyzeRequest": {
+        "type": "object",
+        "required": [
+          "condition_id"
+        ],
+        "properties": {
+          "condition_id": {
+            "type": "string"
+          },
+          "analysis_type": {
+            "type": "string",
+            "enum": [
+              "full",
+              "labs",
+              "imaging",
+              "interpretation",
+              "routing"
+            ],
+            "default": "full"
+          },
+          "patient_data": {
+            "type": "object",
+            "description": "Clinical values only. Direct identifiers are stripped before the model call.",
+            "additionalProperties": true
+          },
+          "ordered_labs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ordered_imaging": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lab_results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenObject"
+            }
+          },
+          "imaging_results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenObject"
+            }
+          }
+        }
+      },
+      "AnalyzeResponse": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "response_id": {
+            "type": "string"
+          },
+          "condition_id": {
+            "type": "string"
+          },
+          "analysis_type": {
+            "type": "string"
+          },
+          "analysis": {
+            "type": "string",
+            "description": "Markdown text."
+          },
+          "model_used": {
+            "type": "string"
+          },
+          "tokens": {
+            "$ref": "#/components/schemas/OpenObject"
+          },
+          "response_ms": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": true
+      },
+      "NoteAnalyzeRequest": {
+        "type": "object",
+        "required": [
+          "note"
+        ],
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 8000
+          },
+          "context": {
+            "$ref": "#/components/schemas/Context"
+          },
+          "patient": {
+            "$ref": "#/components/schemas/Demographics"
+          }
+        }
+      },
+      "MatchedCondition": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ConditionProfile"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "confidence": {
+                "type": "number"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "presenting",
+                  "active_comorbidity",
+                  "history"
+                ]
+              },
+              "flag": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        ]
+      },
+      "NoteAnalyzeResponse": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "response_id": {
+            "type": "string"
+          },
+          "matched": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string",
+            "description": "Present when nothing matched."
+          },
+          "chief_complaint": {
+            "type": "string"
+          },
+          "emergency": {
+            "$ref": "#/components/schemas/Emergency"
+          },
+          "history_flags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenObject"
+            }
+          },
+          "primary": {
+            "$ref": "#/components/schemas/MatchedCondition"
+          },
+          "others": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MatchedCondition"
+            }
+          },
+          "triage_matches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TriageRecord"
+            }
+          },
+          "suggested_calculators": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestedCalculator"
+            }
+          },
+          "ir_guidance": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenObject"
+            }
+          },
+          "pe_status": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "suspected",
+              "history_only"
+            ]
+          },
+          "pe_pert": {
+            "$ref": "#/components/schemas/OpenObject"
+          },
+          "pe_suspected": {
+            "$ref": "#/components/schemas/OpenObject"
+          },
+          "sir_holds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenObject"
+            }
+          },
+          "gi_bleed": {
+            "$ref": "#/components/schemas/OpenObject"
+          },
+          "history_consideration": {
+            "$ref": "#/components/schemas/OpenObject"
+          },
+          "imaging_guidance": {
+            "$ref": "#/components/schemas/OpenObject"
+          },
+          "verified_summary": {
+            "type": "string",
+            "description": "Plain text, ready to show verbatim above a model-written answer."
+          },
+          "_meta": {
+            "$ref": "#/components/schemas/OpenObject"
+          }
+        },
+        "additionalProperties": true
+      },
+      "NoteWriteRequest": {
+        "type": "object",
+        "required": [
+          "note",
+          "analysis",
+          "note_type"
+        ],
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 8000,
+            "description": "The same source note."
+          },
+          "analysis": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The `/cds/note/analyze` response."
+          },
+          "note_type": {
+            "type": "string",
+            "enum": [
+              "encounter",
+              "followup",
+              "disposition"
+            ]
+          }
+        }
+      },
+      "NoteWriteResponse": {
+        "type": "object",
+        "properties": {
+          "response_id": {
+            "type": "string"
+          },
+          "note_type": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "description": "Plain text. A draft for a clinician to edit and sign."
+          },
+          "model_used": {
+            "type": "string"
+          },
+          "tokens": {
+            "$ref": "#/components/schemas/OpenObject"
+          }
+        },
+        "additionalProperties": true
+      },
+      "Chart": {
+        "type": "object",
+        "description": "The chart, last 1-2 years, newest first, 120 KB of JSON at most. Do not send names.",
+        "properties": {
+          "demographics": {
+            "type": "object",
+            "properties": {
+              "age": {
+                "type": "number"
+              },
+              "gender": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": true
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenObject"
+            }
+          },
+          "medications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenObject"
+            }
+          },
+          "allergies": {
+            "type": "array",
+            "items": {}
+          },
+          "procedures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenObject"
+            }
+          },
+          "labs": {
+            "type": "object",
+            "description": "Lab name to an array of results (`value`, `unit`, `date`, `interpretation`, and `low` / `high` when you have reference ranges).",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/OpenObject"
+              }
+            }
+          },
+          "imaging_reports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenObject"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "description": "Up to 20 notes are read (first 500 characters each).",
+            "items": {
+              "$ref": "#/components/schemas/OpenObject"
+            }
+          },
+          "extracted_facts": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true,
+            "description": "Send back the value from an earlier response for the same chart to skip re-extraction."
+          },
+          "summary": {
+            "type": "string",
+            "description": "The text of an earlier `/cds/chart/summary`, so notes start from that review."
+          }
+        },
+        "additionalProperties": true
+      },
+      "ChartAnalyzeRequest": {
+        "type": "object",
+        "required": [
+          "chart"
+        ],
+        "properties": {
+          "clinician_input": {
+            "type": "string",
+            "description": "The clinician's brief input for today's visit."
+          },
+          "note_type": {
+            "type": "string",
+            "enum": [
+              "h-and-p",
+              "progress-note",
+              "consult",
+              "clinic-note",
+              "procedure-note"
+            ]
+          },
+          "chart": {
+            "$ref": "#/components/schemas/Chart"
+          },
+          "context": {
+            "$ref": "#/components/schemas/Context"
+          }
+        }
+      },
+      "ChartAnalyzeResponse": {
+        "type": "object",
+        "properties": {
+          "response_id": {
+            "type": "string"
+          },
+          "encounterType": {
+            "type": "string"
+          },
+          "hpi": {
+            "type": "string"
+          },
+          "pertinentHistory": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "alertFlags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "chartWeightedDifferential": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "diagnosis": {
+                  "type": "string"
+                },
+                "likelihood": {
+                  "type": "string"
+                },
+                "chartReasoning": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": true
+            }
+          },
+          "workupRecommendations": {
+            "type": "object",
+            "properties": {
+              "labs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "imaging": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "other": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "additionalProperties": true
+          },
+          "plan": {
+            "type": "string"
+          },
+          "emergency": {
+            "$ref": "#/components/schemas/Emergency"
+          },
+          "pogosh_conditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConditionProfile"
+            }
+          },
+          "triage_matches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TriageRecord"
+            }
+          },
+          "suggested_calculators": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestedCalculator"
+            }
+          },
+          "extracted_facts": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Cache per patient."
+          }
+        },
+        "additionalProperties": true
+      },
+      "ChartFollowupRequest": {
+        "type": "object",
+        "required": [
+          "chart",
+          "prior_note"
+        ],
+        "properties": {
+          "chart": {
+            "$ref": "#/components/schemas/Chart"
+          },
+          "prior_note": {
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "content": {
+                "type": "string"
+              }
+            }
+          },
+          "interval_update": {
+            "type": "string"
+          }
+        }
+      },
+      "ChartFollowupResponse": {
+        "type": "object",
+        "properties": {
+          "intervalSummary": {
+            "type": "string"
+          },
+          "assessment": {},
+          "plan": {},
+          "alertFlags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "workupRecommendations": {
+            "$ref": "#/components/schemas/OpenObject"
+          }
+        },
+        "additionalProperties": true
+      },
+      "ChartDispositionRequest": {
+        "type": "object",
+        "required": [
+          "chart",
+          "note_type"
+        ],
+        "properties": {
+          "chart": {
+            "$ref": "#/components/schemas/Chart"
+          },
+          "note_type": {
+            "type": "string",
+            "enum": [
+              "discharge",
+              "signoff",
+              "transfer"
+            ]
+          },
+          "baseline_note": {
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": "string"
+              },
+              "content": {
+                "type": "string"
+              }
+            }
+          },
+          "subsequent_notes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenObject"
+            }
+          },
+          "disposition_plan": {
+            "type": "string"
+          }
+        }
+      },
+      "ChartDispositionResponse": {
+        "type": "object",
+        "properties": {
+          "admissionDx": {},
+          "dischargeDx": {},
+          "hospitalCourse": {},
+          "procedures": {},
+          "dischargeCondition": {},
+          "dischargeMeds": {},
+          "followUpPlan": {},
+          "pendingResults": {},
+          "alertFlags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "ChartSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "oneLiner": {
+            "type": "string"
+          },
+          "presentation": {
+            "type": "string"
+          },
+          "pertinentHistory": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "outstandingItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenObject"
+            }
+          },
+          "labTrends": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenObject"
+            }
+          },
+          "soap": {
+            "$ref": "#/components/schemas/OpenObject"
+          },
+          "extracted_facts": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      },
+      "ChatRequest": {
+        "type": "object",
+        "required": [
+          "messages"
+        ],
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "role",
+                "content"
+              ],
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "user",
+                    "assistant"
+                  ]
+                },
+                "content": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "note": {
+            "type": "string"
+          },
+          "form": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "PE chat only. Form fields override the conversation."
+          },
+          "chart": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Anticoagulation chat only. Optional."
+          }
+        }
+      },
+      "FeedbackRequest": {
+        "type": "object",
+        "required": [
+          "condition_id",
+          "text"
+        ],
+        "properties": {
+          "condition_id": {
+            "type": "string"
+          },
+          "condition": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "description": "A short tag you choose: `incorrect`, `missing_lab`, `missing_imaging`, `routing`, `other`."
+          },
+          "text": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "description": "Your application's name."
+          }
+        }
+      },
+      "RateRequest": {
+        "type": "object",
+        "required": [
+          "response_id"
+        ],
+        "properties": {
+          "response_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The `response_id` from any response."
+          },
+          "item_id": {
+            "type": "string",
+            "description": "Omit for a whole-response rating."
+          },
+          "rating": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "up",
+              "down",
+              null
+            ],
+            "description": "`null` clears the rating."
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        }
+      },
+      "UsageRequest": {
+        "type": "object",
+        "required": [
+          "response_id",
+          "item_id",
+          "action"
+        ],
+        "properties": {
+          "response_id": {
+            "type": "string"
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "dismissed",
+              "ordered",
+              "referred"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,960 @@
+{
+  "info": {
+    "name": "Pogosh CDS API",
+    "description": "Clinical decision support as a JSON API: coded labs (LOINC), imaging (RadLex), specialist routing, escalation, an emergency safety check, note tools and clinical calculators.\n\n**Start here**\n1. Set the `apiKey` collection variable (Variables tab). Get an evaluation key at https://pogosh.com/#access.\n2. Send **Service health** (no key), then **The condition catalog**.\n3. Send **Symptoms to matched conditions with full profiles**.\n\n**Rules that come with the API**\n- Advisory only: show results as suggestions for a licensed clinician; never auto-order.\n- No PHI without a signed BAA. An evaluation key is for synthetic or de-identified notes only. Every example here is a fictional patient.\n- Call the API from your server; never put the key in browser or mobile code.\n\nDocs: https://pogosh.com/developers - Integration guide: https://api.pogosh.com/docs/api - OpenAPI: https://pogosh.com/openapi.json - Support: support@pogosh.com",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "version": "4.22"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{apiKey}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://api.pogosh.com"
+    },
+    {
+      "key": "apiKey",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Service",
+      "description": "Health and your own key's usage.",
+      "item": [
+        {
+          "name": "Service health",
+          "request": {
+            "method": "GET",
+            "description": "Use for uptime monitoring. No authentication.\n\n`GET /cds/health`",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cds/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "health"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Your key's tier, limits and usage",
+          "request": {
+            "method": "GET",
+            "description": "Returns the key's tier, limits, expiry, and this month's and last month's usage (calls per endpoint, model-backed calls against the monthly budget, ratings and actions sent).\n\n`GET /cds/me`",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cds/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Corpus",
+      "description": "Condition catalog, lookup, evaluation and profiles. No language model. Every tier.",
+      "item": [
+        {
+          "name": "The condition catalog",
+          "request": {
+            "method": "GET",
+            "description": "Every condition with a detailed profile, for autocomplete, mapping and your own validation. Cache it; it changes only when the corpus is updated.\n\n`GET /cds/conditions`",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cds/conditions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "conditions"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Resolve a word to conditions",
+          "request": {
+            "method": "GET",
+            "description": "Substring match over the alias table. Use it to map a free-text complaint or a problem-list entry to condition ids before calling `/cds/evaluate` or `/cds/condition/{id}`.\n\n`GET /cds/lookup`",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cds/lookup?q=uti",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "lookup"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "uti",
+                  "description": "Search term, at least 2 characters.",
+                  "disabled": false
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Symptoms to matched conditions with full profiles",
+          "request": {
+            "method": "POST",
+            "description": "Matches symptom or condition-name strings to conditions and returns each match's full\nprofile: labs, imaging, routing, escalation, ICD-10 and disposition. At most 5 matches.\n\nThe match on detailed profiles is exact, not fuzzy: run free text through `/cds/lookup`\nfirst. A term with no exact detailed match is also looked up in the triage layer and\nreturned in `triage_matches`.\n\nSend `context` (setting and specialty) and `demographics` so routing and disposition\nare adjusted to the requester and the patient: the requester is never sent back to\nitself, and services are age- and sex-appropriate.\n\n`POST /cds/evaluate`",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"symptoms\": [\n    \"dysuria\",\n    \"flank pain\",\n    \"fever\"\n  ],\n  \"existing_labs\": [\n    \"Urinalysis\"\n  ],\n  \"demographics\": {\n    \"age\": 34,\n    \"sex\": \"female\"\n  },\n  \"context\": {\n    \"setting\": \"urgent_care\",\n    \"specialty\": \"family medicine\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cds/evaluate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "evaluate"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "One condition's full profile",
+          "request": {
+            "method": "GET",
+            "description": "The same content as a single `/cds/evaluate` match, with flat codes: `labs[].loinc`\nand `imaging[].radlex` are plain strings here and `icd10` is `{code, display}`.\nUse it when you already know the diagnosis, for example from the problem list.\nOn the demo tier, rationale is omitted and the number of distinct conditions per hour is limited.\n\n`GET /cds/condition/{id}`",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cds/condition/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "condition",
+                ":id"
+              ],
+              "query": [
+                {
+                  "key": "setting",
+                  "value": "",
+                  "description": "Where the request comes from. Routing and disposition are adjusted to it.",
+                  "disabled": true
+                },
+                {
+                  "key": "specialty",
+                  "value": "family medicine",
+                  "description": "The requesting clinician's specialty, free text.",
+                  "disabled": true
+                },
+                {
+                  "key": "age",
+                  "value": "",
+                  "description": "Patient age in years.",
+                  "disabled": true
+                },
+                {
+                  "key": "sex",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "pyelonephritis",
+                  "description": "A condition id from `/cds/conditions` or `/cds/lookup`."
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Procedure reference",
+          "request": {
+            "method": "GET",
+            "description": "Imaging studies, labs and procedures known to the engine, with the specialties that perform them. 50 rows at most.\n\n`GET /cds/procedures`",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cds/procedures",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "procedures"
+              ],
+              "query": [
+                {
+                  "key": "category",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "q",
+                  "value": "nephrostomy",
+                  "description": "Name substring.",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Triage layer",
+      "description": "Urgency, disposition and routing records for rare, pediatric and specialty conditions. Every tier.",
+      "item": [
+        {
+          "name": "Search the triage layer",
+          "request": {
+            "method": "GET",
+            "description": "Searches triage-layer titles and aliases by whole words: an exact title first, then the\nterm as whole words inside a title, then all words in any order.\n\nEvery triage record is labelled `\"assurance\": \"model_enriched\"`: drafted and independently\nchecked by language models, then approved by the Pogosh physician owner for triage use.\nA triage record is not a detailed profile: it has no coded labs or imaging. When\n`detailed_condition` is set, use that profile for workup.\n\n`GET /cds/triage`",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cds/triage?q=diaphragmatic%20hernia",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "triage"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "diaphragmatic hernia",
+                  "description": "Search term, at least 3 characters.",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "setting",
+                  "value": "",
+                  "description": "Where the request comes from. Routing and disposition are adjusted to it.",
+                  "disabled": true
+                },
+                {
+                  "key": "specialty",
+                  "value": "family medicine",
+                  "description": "The requesting clinician's specialty, free text.",
+                  "disabled": true
+                },
+                {
+                  "key": "age",
+                  "value": "",
+                  "description": "Patient age in years.",
+                  "disabled": true
+                },
+                {
+                  "key": "sex",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "One triage record",
+          "request": {
+            "method": "GET",
+            "description": "\n\n`GET /cds/triage/{id}`",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cds/triage/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "triage",
+                ":id"
+              ],
+              "query": [
+                {
+                  "key": "setting",
+                  "value": "",
+                  "description": "Where the request comes from. Routing and disposition are adjusted to it.",
+                  "disabled": true
+                },
+                {
+                  "key": "specialty",
+                  "value": "family medicine",
+                  "description": "The requesting clinician's specialty, free text.",
+                  "disabled": true
+                },
+                {
+                  "key": "age",
+                  "value": "",
+                  "description": "Patient age in years.",
+                  "disabled": true
+                },
+                {
+                  "key": "sex",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "diaphragmatic_hernias",
+                  "description": ""
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Calculators",
+      "description": "Clinical calculators with references. Offered, never run automatically. No language model; inputs and results are never logged or stored. Every tier.",
+      "item": [
+        {
+          "name": "The calculator catalog",
+          "request": {
+            "method": "GET",
+            "description": "Current versions only; add `include_superseded=1` for older versions kept for comparison.\n\n`GET /cds/calculators`",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cds/calculators",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "calculators"
+              ],
+              "query": [
+                {
+                  "key": "include_superseded",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "A calculator's definition",
+          "request": {
+            "method": "GET",
+            "description": "Everything needed to draw the form - inputs with type, unit, plausible range and options - plus references and clinical notes.\n\n`GET /cds/calculators/{id}`",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cds/calculators/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "calculators",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "curb65",
+                  "description": "A calculator id from `/cds/calculators`."
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Run a calculator",
+          "request": {
+            "method": "POST",
+            "description": "Runs the calculator on the inputs the clinician entered. A value is never clamped or\nguessed: out of range is an error, and a `400` lists every problem at once so a form\ncan mark each field. A superseded calculator still runs and names the current version.\n\nOffered, never automatic: show `suggested_calculators` from other endpoints as an offer;\nthe clinician chooses to open one, enters the values and presses Calculate.\n\n`POST /cds/calculators/{id}`",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"inputs\": {\n    \"confusion\": true,\n    \"rr\": true,\n    \"age65\": true\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cds/calculators/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "calculators",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "curb65",
+                  "description": "A calculator id from `/cds/calculators`."
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Emergency and analysis",
+      "description": "Model-backed safety check and patient-specific analysis. Premium tiers.",
+      "item": [
+        {
+          "name": "Emergency safety check on a note",
+          "request": {
+            "method": "POST",
+            "description": "Checks the note text against the emergency backstop list. Deliberately strict: it flags\nonly when the defining acute findings are present, applies negation, and never flags on\nrisk factors alone.\n\nA safety net, not a triage system: `emergency: null` means \"no defining emergency found\nin this text\", not \"safe\". Treat any non-null result as a banner the clinician must see.\nThe note is used for the check and discarded; it is not stored. 8,000 characters at most.\n\n`POST /cds/emergency`",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"34M motorcycle crash, right knee dislocated and reduced on scene; foot now cool and pale, DP pulse faint, ABI 0.7.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cds/emergency",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "emergency"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Patient-specific analysis against a condition profile",
+          "request": {
+            "method": "POST",
+            "description": "The model is confined to the condition profile; it never recommends anything not in the profile and never fabricates values. Direct identifiers in `patient_data` are stripped before the model call; send clinical values only.\n\n`POST /cds/analyze`",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"condition_id\": \"pyelonephritis\",\n  \"analysis_type\": \"labs\",\n  \"ordered_labs\": [\n    \"Urinalysis\",\n    \"CBC\"\n  ],\n  \"patient_data\": {\n    \"vitals\": {\n      \"temp_c\": 38.6\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cds/analyze",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "analyze"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Copilot",
+      "description": "Note analyzer, note writer and the chart-read copilot. Premium tiers. Count against the monthly model-call budget.",
+      "item": [
+        {
+          "name": "A note in, the whole picture out",
+          "request": {
+            "method": "POST",
+            "description": "Maps the note to 1-3 corpus conditions (strict; never invents ids), extracts the chief\ncomplaint, runs the emergency check, classifies each condition as `presenting`,\n`active_comorbidity` or `history`, and attaches the full profile with imaging guidance\nfor the primary condition. An emergency pattern that belongs to the history is returned\nin `history_flags`, not `emergency`.\n\nWhen the note calls for them the response also carries procedure-decision fields\n(`ir_guidance`, `pe_status`, `pe_pert`, `pe_suspected`, `sir_holds`, `gi_bleed`,\n`history_consideration`, `imaging_guidance`, `verified_summary`) and\n`suggested_calculators`. See the integration guide, sections 4.8 and 4.9.\n\n`POST /cds/note/analyze`",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"58F with CKD 3b presents with 3 days of dysuria, left flank pain, fever 38.9 and rigors. On apixaban for AF. HR 112, BP 104/62. Left CVA tenderness. UA: pyuria, nitrite positive.\",\n  \"context\": {\n    \"setting\": \"ed\"\n  },\n  \"patient\": {\n    \"age\": 58,\n    \"sex\": \"female\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cds/note/analyze",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "note",
+                "analyze"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Draft the note",
+          "request": {
+            "method": "POST",
+            "description": "Drafts a note from the source note and the `/cds/note/analyze` response. Facts come only\nfrom the source note; no invented negatives; the plan comes from the structured\nrecommendations. The last line is always \"Pogosh CDS decision-support draft. Verify before signing.\"\n\n`POST /cds/note/write`",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"58F with CKD 3b presents with 3 days of dysuria, left flank pain, fever 38.9 and rigors. On apixaban for AF. HR 112, BP 104/62. Left CVA tenderness. UA: pyuria, nitrite positive.\",\n  \"analysis\": {\n    \"...\": \"paste the /cds/note/analyze response here\"\n  },\n  \"note_type\": \"encounter\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cds/note/write",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "note",
+                "write"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "The chart-read copilot",
+          "request": {
+            "method": "POST",
+            "description": "Send the chart and the clinician's brief input. The engine extracts the clinically\nsignificant facts, builds the HPI, generates alert flags, a chart-weighted differential,\nworkup and plan, maps the result to Pogosh profiles and runs the emergency check.\n\nChart limit: 120 KB of JSON; send the last 1-2 years, newest first. Cache\n`extracted_facts` per patient and send it back as `chart.extracted_facts` on later\ncalls to skip re-extraction and stay well inside the 30 second gateway limit.\n\n`POST /cds/chart/analyze`",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clinician_input\": \"c/o dysuria and L flank pain x3d, fever, rigors. +CVA tenderness. On apixaban.\",\n  \"note_type\": \"h-and-p\",\n  \"chart\": {\n    \"demographics\": {\n      \"age\": 58,\n      \"gender\": \"female\"\n    },\n    \"problems\": [\n      {\n        \"name\": \"Chronic kidney disease stage 3b\",\n        \"icd10\": \"N18.32\",\n        \"status\": \"active\",\n        \"onset\": \"2022-03-01\"\n      }\n    ],\n    \"medications\": [\n      {\n        \"name\": \"Apixaban 5 mg twice daily\"\n      }\n    ],\n    \"allergies\": [\n      \"Sulfa (rash)\"\n    ],\n    \"labs\": {\n      \"Creatinine\": [\n        {\n          \"value\": 1.7,\n          \"unit\": \"mg/dL\",\n          \"date\": \"2026-09-02\",\n          \"interpretation\": \"high\"\n        }\n      ]\n    },\n    \"imaging_reports\": [\n      {\n        \"modality\": \"US\",\n        \"name\": \"Renal ultrasound\",\n        \"date\": \"2026-03-15\",\n        \"impression\": \"No hydronephrosis.\"\n      }\n    ],\n    \"notes\": [\n      {\n        \"date\": \"2026-09-02\",\n        \"title\": \"Nephrology clinic\",\n        \"content\": \"CKD 3b stable.\"\n      }\n    ],\n    \"extracted_facts\": null\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cds/chart/analyze",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "chart",
+                "analyze"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Progress note from the chart",
+          "request": {
+            "method": "POST",
+            "description": "Interval data is the chart notes newer than `prior_note.date` plus labs. Every cited lab value carries its date.\n\n`POST /cds/chart/followup`",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chart\": {\n    \"demographics\": {\n      \"age\": 58,\n      \"gender\": \"female\"\n    },\n    \"problems\": [\n      {\n        \"name\": \"Chronic kidney disease stage 3b\",\n        \"icd10\": \"N18.32\",\n        \"status\": \"active\",\n        \"onset\": \"2022-03-01\"\n      }\n    ],\n    \"medications\": [\n      {\n        \"name\": \"Apixaban 5 mg twice daily\"\n      }\n    ],\n    \"allergies\": [\n      \"Sulfa (rash)\"\n    ],\n    \"labs\": {\n      \"Creatinine\": [\n        {\n          \"value\": 1.7,\n          \"unit\": \"mg/dL\",\n          \"date\": \"2026-09-02\",\n          \"interpretation\": \"high\"\n        }\n      ]\n    },\n    \"imaging_reports\": [\n      {\n        \"modality\": \"US\",\n        \"name\": \"Renal ultrasound\",\n        \"date\": \"2026-03-15\",\n        \"impression\": \"No hydronephrosis.\"\n      }\n    ],\n    \"notes\": [\n      {\n        \"date\": \"2026-09-02\",\n        \"title\": \"Nephrology clinic\",\n        \"content\": \"CKD 3b stable.\"\n      }\n    ],\n    \"extracted_facts\": null\n  },\n  \"prior_note\": {\n    \"date\": \"2026-09-02\",\n    \"title\": \"Nephrology clinic\",\n    \"content\": \"CKD 3b stable.\"\n  },\n  \"interval_update\": \"Fever resolved on day 2 of antibiotics.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cds/chart/followup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "chart",
+                "followup"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Discharge, signoff or transfer note",
+          "request": {
+            "method": "POST",
+            "description": "\n\n`POST /cds/chart/disposition`",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chart\": {\n    \"demographics\": {\n      \"age\": 58,\n      \"gender\": \"female\"\n    },\n    \"problems\": [\n      {\n        \"name\": \"Chronic kidney disease stage 3b\",\n        \"icd10\": \"N18.32\",\n        \"status\": \"active\",\n        \"onset\": \"2022-03-01\"\n      }\n    ],\n    \"medications\": [\n      {\n        \"name\": \"Apixaban 5 mg twice daily\"\n      }\n    ],\n    \"allergies\": [\n      \"Sulfa (rash)\"\n    ],\n    \"labs\": {\n      \"Creatinine\": [\n        {\n          \"value\": 1.7,\n          \"unit\": \"mg/dL\",\n          \"date\": \"2026-09-02\",\n          \"interpretation\": \"high\"\n        }\n      ]\n    },\n    \"imaging_reports\": [\n      {\n        \"modality\": \"US\",\n        \"name\": \"Renal ultrasound\",\n        \"date\": \"2026-03-15\",\n        \"impression\": \"No hydronephrosis.\"\n      }\n    ],\n    \"notes\": [\n      {\n        \"date\": \"2026-09-02\",\n        \"title\": \"Nephrology clinic\",\n        \"content\": \"CKD 3b stable.\"\n      }\n    ],\n    \"extracted_facts\": null\n  },\n  \"note_type\": \"discharge\",\n  \"baseline_note\": {\n    \"date\": \"2026-10-01\",\n    \"content\": \"Admitted with pyelonephritis.\"\n  },\n  \"subsequent_notes\": [\n    {\n      \"date\": \"2026-10-03\",\n      \"content\": \"Afebrile, tolerating oral intake.\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cds/chart/disposition",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "chart",
+                "disposition"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Chart overview",
+          "request": {
+            "method": "POST",
+            "description": "The chart presented the way a resident presents it. Lab trends are calculated from the chart's own values, never by the model. Send `low` and `high` on lab rows when you have reference ranges.\n\n`POST /cds/chart/summary`",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chart\": {\n    \"demographics\": {\n      \"age\": 58,\n      \"gender\": \"female\"\n    },\n    \"problems\": [\n      {\n        \"name\": \"Chronic kidney disease stage 3b\",\n        \"icd10\": \"N18.32\",\n        \"status\": \"active\",\n        \"onset\": \"2022-03-01\"\n      }\n    ],\n    \"medications\": [\n      {\n        \"name\": \"Apixaban 5 mg twice daily\"\n      }\n    ],\n    \"allergies\": [\n      \"Sulfa (rash)\"\n    ],\n    \"labs\": {\n      \"Creatinine\": [\n        {\n          \"value\": 1.7,\n          \"unit\": \"mg/dL\",\n          \"date\": \"2026-09-02\",\n          \"interpretation\": \"high\"\n        }\n      ]\n    },\n    \"imaging_reports\": [\n      {\n        \"modality\": \"US\",\n        \"name\": \"Renal ultrasound\",\n        \"date\": \"2026-03-15\",\n        \"impression\": \"No hydronephrosis.\"\n      }\n    ],\n    \"notes\": [\n      {\n        \"date\": \"2026-09-02\",\n        \"title\": \"Nephrology clinic\",\n        \"content\": \"CKD 3b stable.\"\n      }\n    ],\n    \"extracted_facts\": null\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cds/chart/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "chart",
+                "summary"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Procedure decisions",
+      "description": "Pulmonary embolism triage and periprocedural anticoagulation. Premium tiers.",
+      "item": [
+        {
+          "name": "Pulmonary embolism triage",
+          "request": {
+            "method": "POST",
+            "description": "Send a note, or the tool's own form fields as `inputs`. Returns the risk class, whether to activate the PE response team and whether to call interventional radiology, with the basis for the decision and any inputs the note did not document. The rule decides; the model only copies documented values into the rule's inputs.\n\n`POST /cds/pe/triage`",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"67M with CTPA-confirmed bilateral pulmonary emboli, BP 84/50, HR 124, SpO2 88% on 6 L, troponin elevated, RV dilated on echo.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cds/pe/triage",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "pe",
+                "triage"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Conversation that fills the PE tool",
+          "request": {
+            "method": "POST",
+            "description": "Each reply returns the facts so far, the one next question most likely to change management, and the tool's result. The model only gathers facts; the tool decides.\n\n`POST /cds/pe/chat`",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"67M with CTPA-confirmed bilateral PE, BP 84/50, HR 124.\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cds/pe/chat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "pe",
+                "chat"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Periprocedural anticoagulation conversation",
+          "request": {
+            "method": "POST",
+            "description": "Grounded in the Society of Interventional Radiology 2019 consensus tables. Returns the\nanswer plus `sir_holds` when a hold applies, `sir_notes` to display verbatim,\n`sir_gaps` where the tables do not answer the question (show them; do not resolve them\nsilently) and `uncovered_drugs` for drugs that are not in the tables.\nThe answer text is in `choices[0].message.content`.\n\n`POST /cds/anticoag/chat`",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"Patient on apixaban 5 mg twice daily, eGFR 60, scheduled for a percutaneous liver biopsy. When to hold and restart?\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cds/anticoag/chat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "anticoag",
+                "chat"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Feedback",
+      "description": "Ratings and usage signals. Every tier. No patient data.",
+      "item": [
+        {
+          "name": "Condition-level feedback",
+          "request": {
+            "method": "POST",
+            "description": "Tell Pogosh when a profile is wrong or right. No patient data.\n\n`POST /cds/feedback`",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"condition_id\": \"pyelonephritis\",\n  \"condition\": \"Pyelonephritis\",\n  \"type\": \"missing_lab\",\n  \"text\": \"Should include lactate when hypotensive\",\n  \"source\": \"your-app\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cds/feedback",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "feedback"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Thumbs and comments",
+          "request": {
+            "method": "POST",
+            "description": "A rating and a comment can be sent together or separately; the last write for a `(response_id, item_id)` pair wins. Comments are capped at 2,000 characters and identifier-scrubbed server-side; tell clinicians not to type patient identifiers.\n\n`POST /cds/rate`",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"response_id\": \"<from any response>\",\n  \"item_id\": \"lab:630-4\",\n  \"rating\": \"up\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cds/rate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "rate"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "What the clinician did with a recommendation",
+          "request": {
+            "method": "POST",
+            "description": "Send it when the clinician acts (adds the order, creates the referral, dismisses the line). Not a question to the clinician.\n\n`POST /cds/usage`",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"response_id\": \"<id>\",\n  \"item_id\": \"lab:630-4\",\n  \"action\": \"ordered\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cds/usage",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cds",
+                "usage"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

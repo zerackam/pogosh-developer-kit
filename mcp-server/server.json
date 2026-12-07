@@ -1,0 +1,19 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.pogosh/cds",
+  "title": "Pogosh CDS",
+  "description": "Clinical decision support: coded labs and imaging, triage, calculators. Advisory, for clinicians.",
+  "version": "1.0.0",
+  "websiteUrl": "https://pogosh.com/developers",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "pogosh-cds-mcp",
+      "version": "1.0.0",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        { "name": "POGOSH_API_KEY", "description": "Your Pogosh CDS API key. Evaluation keys are for synthetic or de-identified notes only.", "isRequired": true, "isSecret": true, "format": "string" }
+      ]
+    }
+  ]
+}
