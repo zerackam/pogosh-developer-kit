@@ -10,10 +10,23 @@
       "registryType": "npm",
       "identifier": "pogosh-cds-mcp",
       "version": "1.0.0",
-      "transport": { "type": "stdio" },
+      "transport": {
+        "type": "stdio"
+      },
       "environmentVariables": [
-        { "name": "POGOSH_API_KEY", "description": "Your Pogosh CDS API key. Evaluation keys are for synthetic or de-identified notes only.", "isRequired": true, "isSecret": true, "format": "string" }
+        {
+          "name": "POGOSH_API_KEY",
+          "description": "Your Pogosh CDS API key. Evaluation keys are for synthetic or de-identified notes only.",
+          "isRequired": true,
+          "isSecret": true,
+          "format": "string"
+        }
       ]
     }
-  ]
+  ],
+  "repository": {
+    "url": "https://github.com/zerackam/pogosh-developer-kit",
+    "source": "github",
+    "subfolder": "mcp-server"
+  }
 }

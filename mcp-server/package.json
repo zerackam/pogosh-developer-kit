@@ -4,14 +4,37 @@
   "description": "MCP server for the Pogosh CDS API: clinical decision support tools (condition profiles with coded labs and imaging, triage, clinical calculators, emergency check) for AI applications. Advisory only.",
   "mcpName": "com.pogosh/cds",
   "type": "module",
-  "bin": { "pogosh-cds-mcp": "src/index.mjs" },
+  "bin": {
+    "pogosh-cds-mcp": "src/index.mjs"
+  },
   "main": "src/server.mjs",
-  "files": ["src", "README.md", "server.json", "LICENSE"],
-  "engines": { "node": ">=20" },
-  "scripts": { "start": "node src/index.mjs", "test": "node test/mcp.test.mjs" },
-  "keywords": ["mcp", "model-context-protocol", "clinical-decision-support", "cds", "healthcare", "loinc", "radlex", "medical-calculators"],
+  "files": [
+    "src",
+    "README.md",
+    "server.json",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.mjs",
+    "test": "node test/mcp.test.mjs"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "clinical-decision-support",
+    "cds",
+    "healthcare",
+    "loinc",
+    "radlex",
+    "medical-calculators"
+  ],
   "homepage": "https://pogosh.com/developers",
-  "bugs": { "email": "support@pogosh.com" },
+  "bugs": {
+    "email": "support@pogosh.com"
+  },
   "license": "SEE LICENSE IN LICENSE",
   "author": "GigHz LLC (https://pogosh.com)",
   "dependencies": {
@@ -20,5 +43,10 @@
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.4.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zerackam/pogosh-developer-kit.git",
+    "directory": "mcp-server"
   }
 }

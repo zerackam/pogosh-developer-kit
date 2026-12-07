@@ -14,7 +14,7 @@ It runs on your machine over stdio and calls `https://api.pogosh.com` with your 
 
 ## Run it
 
-Needs Node 20 or later and a Pogosh API key (request an evaluation key at https://pogosh.com/#access).
+Needs Node 20 or later and a Pogosh API key (a sandbox key by email at https://pogosh.com/developers#sandbox covers the seven corpus and calculator tools; the two note tools need an evaluation key from https://pogosh.com/#access).
 
 From this folder:
 
