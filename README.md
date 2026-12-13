@@ -1,5 +1,7 @@
 # Pogosh CDS developer kit
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/zerackam-pogosh-developer-kit-zedqth?v=be1187f94545870caeb04092208d84ad)](https://m8ven.ai/mcp/zerackam-pogosh-developer-kit-zedqth?s=readme) [![Pogosh CDS listed on Serverdex](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/com-pogosh-cds?utm_source=badge)
+
 Everything a developer needs to call the Pogosh CDS API or plug it into an AI application or an EHR.
 
 | Folder | What it is | Checked how |
